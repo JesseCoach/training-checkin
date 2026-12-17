@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>訓練回填</title>
+<style>
+:root{--bg:#fff;--fg:#111318;--mut:#687082;--ln:#e2e5ec;--sf:#f5f6f8;--ac:#1f45f5;--acb:rgba(31,69,245,.1);--ok:#0b7f57;--okb:rgba(11,127,87,.1);--da:#c2261b;--dab:rgba(194,38,27,.09)}
+@media(prefers-color-scheme:dark){:root{--bg:#0b0c0e;--fg:#f3f4f6;--mut:#9aa1ad;--ln:#2a2e37;--sf:#16181d;--ac:#8fa3ff;--acb:rgba(143,163,255,.14);--ok:#3fca94;--okb:rgba(63,202,148,.14);--da:#ff7d73;--dab:rgba(255,125,115,.13)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;padding:16px 16px calc(40px + env(safe-area-inset-bottom))}
+main{max-width:520px;margin:auto}
+h1{font-size:20px;margin:4px 0 2px}
+.mut{color:var(--mut)}.small{font-size:13px}
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:14px;padding:14px;margin:12px 0}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:10px}
+textarea{min-height:70px;resize:vertical}
+button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:10px 14px;cursor:pointer}
+button.pri{background:var(--fg);color:var(--bg);border-color:var(--fg);width:100%;font-weight:700;padding:14px;margin-top:14px}
+.scale{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.scale button{padding:10px 0;font-weight:700}
+.scale button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.hint{font-size:13px;color:var(--ac);min-height:20px;margin-top:4px}
+.st{border-radius:10px;padding:12px;margin-top:12px;font-weight:600;display:none}
+.st.ok{display:block;background:var(--okb);color:var(--ok)}.st.bad{display:block;background:var(--dab);color:var(--da)}.st.wait{display:block;background:var(--acb);color:var(--ac)}
+pre{white-space:pre-wrap;font-size:12px;background:var(--bg);border:1px solid var(--ln);border-radius:8px;padding:8px}
+</style>
+</head>
+<body><main id="app"></main>
+<script>
+const ENDPOINT='https://script.google.com/macros/s/AKfycbwWN7I0wOK83E2ANhTuyxQH8aEkhvsn3GMvLYJFHdiW0km97f7O0N9pNGzInn7YgGT-Aw/exec';
+const CODE=new URLSearchParams(location.search).get('c')||'';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const ua=()=>{const u=navigator.userAgent;return (/iPhone|iPad/.test(u)?'iOS':/Android/.test(u)?'Android':'電腦')+(/FBAN|FBAV|FB_IAB|Messenger/.test(u)?'・FB內建瀏覽器':/Line\//.test(u)?'・LINE':/CriOS|Chrome/.test(u)?'・Chrome':/Safari/.test(u)?'・Safari':'')+'・GitHub'};
+const QKEY='rpe-queue-'+CODE;
+const qGet=()=>{try{return JSON.parse(localStorage.getItem(QKEY)||'[]')}catch(e){return []}};
+const qSet=a=>{try{localStorage.setItem(QKEY,JSON.stringify(a));return true}catch(e){return false}};
+let NAME='';
+async function post(d){
+  try{const r=await fetch(ENDPOINT,{method:'POST',body:JSON.stringify(d)});return await r.json()}
+  catch(e){try{await fetch(ENDPOINT,{method:'POST',mode:'no-cors',body:JSON.stringify(d)});return {ok:null}}catch(e2){return {ok:false,net:true,error:String(e2&&e2.message||e2)}}}
+}
+async function ping(code){
+  try{const r=await fetch(ENDPOINT+'?code='+encodeURIComponent(code));return await r.json()}catch(e){return {ok:false,net:true,error:String(e&&e.message||e)}}
+}
+/* 沒有代碼：教練用來產生連結 */
+function coach(){
+  $('#app').innerHTML=`<h1>訓練回填｜產生選手連結</h1><p class="mut small">輸入試算表「選手」表 B 欄的代碼，產生這位選手的專屬連結，用 FB 傳給他。</p>
+  <div class=card><label>選手代碼</label><input id=cd><button style="margin-top:12px" onclick="mk()">檢查並產生連結</button><div id=st class=st></div><div id=lk></div></div>`;
+}
+async function mk(){const cd=$('#cd').value.trim(),st=$('#st');if(!cd)return;st.className='st wait';st.textContent='檢查中…';const r=await ping(cd);
+  if(!r.ok){st.className='st bad';st.textContent=r.net?'連不上試算表（'+r.error+'）':r.error;return}
+  const L=location.origin+location.pathname+'?c='+encodeURIComponent(cd);st.className='st ok';st.textContent='代碼對應到：'+r.name;
+  $('#lk').innerHTML=`<label>${esc(r.name)} 的專屬連結</label><input readonly value="${esc(L)}" onclick="this.select()"><button style="margin-top:8px" onclick="navigator.clipboard.writeText('${esc(L)}').then(()=>alert('已複製'))">複製連結</button>`}
+/* 選手 */
+const RPE_HINT=['0 完全沒感覺','1 非常輕鬆','2 輕鬆','3 普通','4 有點辛苦','5 辛苦','6 辛苦','7 很辛苦','8 很辛苦','9 非常辛苦','10 極限'];
+const PAIN_HINT=['0 不痛','1 幾乎不痛','2 有點痛','3 痛','4 痛','5 明顯痛','6 很痛','7 很痛','8 非常痛','9 非常痛','10 最痛'];
+let S={rpe:null,pain:null};
+function scale(id,hint){return `<div class=scale id=${id}>${[...Array(11).keys()].map(i=>`<button type=button data-v=${i} onclick="pick('${id}',${i})">${i}</button>`).join('')}</div><div class=hint id=${id}h>${hint}</div>`}
+function pick(id,v){S[id]=v;document.querySelectorAll('#'+id+' button').forEach(b=>b.classList.toggle('on',+b.dataset.v===v));$('#'+id+'h').textContent=(id=='rpe'?RPE_HINT:PAIN_HINT)[v]}
+function athlete(){
+  const q=qGet();
+  $('#app').innerHTML=`<h1>訓練回填</h1><div class="mut small" id=who>練完填一下，按送出就好</div>
+  ${q.length?`<div class=card>有 ${q.length} 筆還沒送出 <button onclick="flush()">重新送出</button><div id=qs class=st></div></div>`:''}
+  <div class=card>
+   <label>日期</label><input id=dt type=date value="${today()}">
+   <label>課程（選填）</label><input id=ss placeholder="例：週一 A">
+   <label>今天整體有多辛苦？（0–10）</label>${scale('rpe','點一個數字')}
+   <label>練了幾分鐘？</label><input id=mn type=number inputmode=numeric min=0 max=600 value=60>
+   <label>右膝會痛嗎？（0–10）</label>${scale('pain','不痛就選 0')}
+   <label>想跟教練說的話（選填）</label><textarea id=nt></textarea>
+   <button class=pri id=sendBtn onclick="send()">送出</button>
+   <div id=st class=st></div><div id=fb></div></div>`;
+  ping(CODE).then(r=>{if(r.ok){NAME=r.name;$('#who').textContent=r.name+' ・練完填一下，按送出就好'}else if(!r.net){$('#who').textContent='這個連結無效或已停用，請跟教練拿新的連結。';$('#sendBtn').disabled=true}});
+}
+function rec(){return {code:CODE,date:$('#dt').value,session:$('#ss').value.trim(),rpe:S.rpe,min:+$('#mn').value,pain:S.pain,note:$('#nt').value.trim(),ua:ua()}}
+function asText(d){return `【訓練回填】${NAME}\n日期：${d.date}\n課程：${d.session}\n辛苦程度：${d.rpe}\n分鐘：${d.min}\n右膝疼痛：${d.pain}${d.note?'\n備註：'+d.note:''}`}
+async function send(){
+  const st=$('#st'),fb=$('#fb');fb.innerHTML='';
+  if(S.rpe===null){st.className='st bad';st.textContent='請先點選辛苦程度。';return}
+  if(S.pain===null){st.className='st bad';st.textContent='請點選膝蓋疼痛，不痛就選 0。';return}
+  const d=rec();$('#sendBtn').disabled=true;st.className='st wait';st.textContent='送出中…';
+  const r=await post(d);$('#sendBtn').disabled=false;
+  if(r.ok){st.className='st ok';st.textContent='已送出，謝謝！'}
+  else if(r.ok===null){st.className='st ok';st.textContent='已送出。'}
+  else{st.className='st bad';st.textContent=r.net?'送不出去，可能沒網路。':('沒有成功：'+r.error);
+    if(r.net){const q=qGet();q.push(d);if(qSet(q))st.textContent+=' 已先存在手機，下次打開會提醒你重送。'}
+    fb.innerHTML=`<button style="margin-top:8px;width:100%" onclick="copyTxt()">改用複製，貼到 FB 對話給教練</button><pre id=tx>${esc(asText(d))}</pre>`}
+}
+async function copyTxt(){const t=$('#tx').textContent;try{await navigator.clipboard.writeText(t);alert('已複製，貼到 FB 對話就好')}catch(e){alert('請長按下面的文字複製')}}
+async function flush(){const q=qGet(),st=$('#qs'),left=[];st.className='st wait';st.textContent='重送中…';
+  for(const d of q){const r=await post(d);if(!(r.ok||r.ok===null))left.push(d)}
+  qSet(left);st.className=left.length?'st bad':'st ok';st.textContent=left.length?'還有 '+left.length+' 筆送不出去':'都送出了'}
+CODE?athlete():coach();
+</script>
+</body>
+</html>
